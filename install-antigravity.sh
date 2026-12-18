@@ -1088,6 +1088,24 @@ except (ValueError, TypeError):
 }
 
 # ============================================================
+# Application binary detection
+# ============================================================
+
+find_app_binary() {
+    local dir="$1"
+    local candidate
+
+    for candidate in antigravity-app antigravity; do
+        if [[ -f "$dir/$candidate" && -x "$dir/$candidate" && ! -L "$dir/$candidate" ]]; then
+            printf '%s\n' "$dir/$candidate"
+            return 0
+        fi
+    done
+
+    return 1
+}
+
+# ============================================================
 # Initialization
 # ============================================================
 
@@ -1122,8 +1140,8 @@ TARBALL_URL="$DOWNLOAD_URL/$LATEST_BUILD/$PLATFORM/Antigravity.tar.gz"
 INSTALLED_BUILD=""
 OLD_RELEASE="$(readlink "$CURRENT_DIR" || true)"
 
-if [[ -x "$CURRENT_DIR/antigravity" &&
-      -f "$CURRENT_DIR/.build" ]]; then
+if [[ -f "$CURRENT_DIR/.build" ]] &&
+      find_app_binary "$CURRENT_DIR" >/dev/null; then
     INSTALLED_BUILD="$(<"$CURRENT_DIR/.build")"
 fi
 
@@ -1239,10 +1257,8 @@ if [[ "$INSTALLED_BUILD" != "$LATEST_BUILD/$PLATFORM" ||
         -C "$STAGE/app" \
         --strip-components=1
 
-    EXE="$STAGE/app/antigravity"
-
-    if [[ ! -f "$EXE" || ! -x "$EXE" || -L "$EXE" ]]; then
-        die "Invalid archive: antigravity executable not found."
+    if ! find_app_binary "$STAGE/app" >/dev/null; then
+        die "Invalid archive: antigravity-app (or antigravity) executable not found."
     fi
 
     printf '%s\n' "$LATEST_BUILD/$PLATFORM" \
@@ -1299,9 +1315,13 @@ cat > "$STAGE/launcher" <<'EOF'
 #!/usr/bin/env bash
 # antigravity-hub-user-installer-v1
 
-APP="$HOME/.local/opt/antigravity-hub/current/antigravity"
+APP_DIR="$HOME/.local/opt/antigravity-hub/current"
 
-if [[ ! -x "$APP" ]]; then
+if [[ -f "$APP_DIR/antigravity-app" && -x "$APP_DIR/antigravity-app" ]]; then
+    APP="$APP_DIR/antigravity-app"
+elif [[ -f "$APP_DIR/antigravity" && -x "$APP_DIR/antigravity" ]]; then
+    APP="$APP_DIR/antigravity"
+else
     echo "Antigravity executable not found." >&2
     echo "Run antigravity-update --force" >&2
     exit 1
