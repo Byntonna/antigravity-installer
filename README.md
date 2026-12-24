@@ -60,7 +60,7 @@ You can also pass `--check`, `--force`, `--uninstall`, or `--help` directly to `
 - **HTTPS-only official downloads:** Queries Google's release API (`antigravity-hub-auto-updater-*.run.app/releases`), falls back to `https://antigravity.google/releases/`, and downloads release tarballs over HTTPS from `storage.googleapis.com/antigravity-public/antigravity-hub`.
 - **No `sudo` required:** Installs exclusively under `$HOME` and refuses to run as `root`.
 - **Atomic updates:** Extracts each build into a versioned staging directory, verifies the `antigravity-app` (or legacy `antigravity`) executable, and atomically swaps the `current` symlink. The previous release is retained alongside the current one while older builds are pruned.
-- **Collision protection:** Managed files (`antigravity`, `antigravity-update`, `antigravity.desktop`) carry an installer marker (`antigravity-hub-user-installer-v1`). The installer refuses to overwrite or delete files that it does not manage.
+- **Collision protection:** Managed files (`antigravity`, `antigravity-update`, `antigravity-app.desktop`) carry an installer marker (`antigravity-hub-user-installer-v1`). The installer refuses to overwrite or delete files that it does not manage; a legacy managed `antigravity.desktop` is migrated and cleaned up automatically.
 - **Downgrade & concurrency protection:** Prevents accidental downgrades unless `--force` is specified, and uses `flock` to prevent concurrent installs, updates, or uninstalls.
 - **Adaptive terminal UI:** Displays an interactive progress UI in TTY terminals when `python3` is available, automatically falling back to plain logs in non-interactive shells or when `TERM=dumb`. Honors `NO_COLOR`.
 
@@ -71,7 +71,7 @@ You can also pass `--check`, `--force`, `--uninstall`, or `--help` directly to `
 | `~/.local/opt/antigravity-hub/` | Installed release directories, `current` symlink, lock file, and `antigravity.png` icon |
 | `~/.local/bin/antigravity` | Shell launcher pointing to `current/antigravity-app` (with fallback to `current/antigravity`) |
 | `~/.local/bin/antigravity-update` | Installed copy of the updater/uninstaller script |
-| `${XDG_DATA_HOME:-~/.local/share}/applications/antigravity.desktop` | Desktop menu shortcut |
+| `${XDG_DATA_HOME:-~/.local/share}/applications/antigravity-app.desktop` | Desktop menu shortcut with `StartupWMClass=antigravity-app` (or `antigravity.desktop` for legacy releases) |
 | `~/.bashrc`, `${ZDOTDIR:-~}/.zshrc`, `~/.config/fish/conf.d/antigravity.fish`, or `~/.profile` | `PATH` entry for `~/.local/bin` (added only if not already in `PATH`) |
 
 ## Uninstalling
@@ -99,7 +99,7 @@ If configuration, cache, state, or user data directories are found, the uninstal
 - **`antigravity: command not found` after installation**
   Open a new terminal session (or source your shell rc file) so that `~/.local/bin` is loaded into `PATH`.
 - **`Existing unmanaged file found: ...`**
-  A file not created by this installer already exists at `~/.local/bin/antigravity`, `~/.local/bin/antigravity-update`, or `antigravity.desktop`. Rename, back up, or remove the conflicting file before retrying.
+  A file not created by this installer already exists at `~/.local/bin/antigravity`, `~/.local/bin/antigravity-update`, or `antigravity-app.desktop`. Rename, back up, or remove the conflicting file before retrying.
 - **`Installed version is newer. Downgrade cancelled.`**
   The local build is newer than the version currently advertised by the release feed. Run `antigravity-update --force` only if you intentionally want to replace it.
 - **`Another installation or update is running.`**

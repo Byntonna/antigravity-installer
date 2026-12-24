@@ -660,7 +660,8 @@ BIN_DIR="$HOME/.local/bin"
 DESKTOP_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 
 CURRENT_DIR="$INSTALL_DIR/current"
-DESKTOP_FILE="$DESKTOP_DIR/antigravity.desktop"
+DESKTOP_FILE="$DESKTOP_DIR/antigravity-app.desktop"
+LEGACY_DESKTOP_FILE="$DESKTOP_DIR/antigravity.desktop"
 ICON_FILE="$INSTALL_DIR/antigravity.png"
 
 API_URL="https://antigravity-hub-auto-updater-974169037036.us-central1.run.app/releases"
@@ -850,6 +851,14 @@ uninstall_antigravity() {
             fi
         fi
     done
+
+    # Clean up legacy managed desktop entry without touching unrelated files.
+    if [[ -f "$LEGACY_DESKTOP_FILE" && ! -L "$LEGACY_DESKTOP_FILE" ]] &&
+        grep -Fq "$MARKER" "$LEGACY_DESKTOP_FILE"; then
+        rm -f -- "$LEGACY_DESKTOP_FILE"
+        info "Removed: $LEGACY_DESKTOP_FILE"
+        removed=1
+    fi
 
     # Remove application installation directory.
     if (( lock_open == 1 )); then
@@ -1824,11 +1833,25 @@ publish_file \
 
 info "Installing desktop entry..."
 
-python3 - "$BIN_DIR/antigravity" "$ICON_FILE" \
-    > "$STAGE/antigravity.desktop" <<'PY'
+APP_BINARY="$(find_app_binary "$CURRENT_DIR")" ||
+    die "Antigravity executable not found in $CURRENT_DIR."
+APP_ID="${APP_BINARY##*/}"
+TARGET_DESKTOP_FILE="$DESKTOP_DIR/$APP_ID.desktop"
+
+if [[ "$TARGET_DESKTOP_FILE" != "$DESKTOP_FILE" &&
+      ( -e "$TARGET_DESKTOP_FILE" || -L "$TARGET_DESKTOP_FILE" ) ]]; then
+    if [[ ! -f "$TARGET_DESKTOP_FILE" || -L "$TARGET_DESKTOP_FILE" ]] ||
+        ! grep -Fq "$MARKER" "$TARGET_DESKTOP_FILE"; then
+        die "Existing unmanaged file found: $TARGET_DESKTOP_FILE
+Please rename or back up this file before installation."
+    fi
+fi
+
+python3 - "$BIN_DIR/antigravity" "$ICON_FILE" "$APP_ID" \
+    > "$STAGE/$APP_ID.desktop" <<'PY'
 import sys
 
-exe, icon = sys.argv[1:]
+exe, icon, wm_class = sys.argv[1:]
 
 def escape(value):
     return (
@@ -1855,13 +1878,26 @@ Icon={escape(icon)}
 Terminal=false
 Categories=Development;
 Keywords=Google;Antigravity;AI;Agent;
-StartupNotify=true""")
+StartupNotify=true
+StartupWMClass={escape(wm_class)}""")
 PY
 
 publish_file \
-    "$STAGE/antigravity.desktop" \
-    "$DESKTOP_FILE" \
+    "$STAGE/$APP_ID.desktop" \
+    "$TARGET_DESKTOP_FILE" \
     644
+
+if [[ "$TARGET_DESKTOP_FILE" == "$DESKTOP_FILE" ]]; then
+    OBSOLETE_DESKTOP_FILE="$LEGACY_DESKTOP_FILE"
+else
+    OBSOLETE_DESKTOP_FILE="$DESKTOP_FILE"
+fi
+
+if [[ -f "$OBSOLETE_DESKTOP_FILE" && ! -L "$OBSOLETE_DESKTOP_FILE" ]] &&
+    grep -Fq "$MARKER" "$OBSOLETE_DESKTOP_FILE"; then
+    rm -f -- "$OBSOLETE_DESKTOP_FILE"
+    info "Removed obsolete desktop entry: $OBSOLETE_DESKTOP_FILE"
+fi
 
 if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database "$DESKTOP_DIR" \
